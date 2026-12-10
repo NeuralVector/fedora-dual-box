@@ -50,5 +50,9 @@ assert_cmd "/etc/hosts present and non-empty in shared container" \
     in_container_root "$SHARED_CONTAINER" "test -s /etc/hosts"
 assert_cmd "systemctl talks to host systemd in shared container" \
     in_container_user "enter-shared" "systemctl list-units --type=socket --no-pager >/dev/null"
+assert_cmd "journalctl reads host journal in shared container" \
+    in_container_user "enter-shared" "journalctl -n 1 --no-pager | grep -qv 'No journal files were found'"
+assert_cmd "Host /etc/systemd/system is not bind-mounted into shared container" \
+    bash -c "! pod_cmd exec '$SHARED_CONTAINER' mountpoint -q /etc/systemd/system"
 
 suite_summary

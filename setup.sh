@@ -266,6 +266,8 @@ deploy_shared_container() {
     local extra_args=()
     [ -e /etc/localtime ] && extra_args+=(--tz=local)
     [ -d /lib/modules ] && extra_args+=(-v /lib/modules:/lib/modules:ro)
+    [ -d /var/log/journal ] && extra_args+=(-v /var/log/journal:/var/log/journal:ro)
+    [ -d /run/log/journal ] && extra_args+=(-v /run/log/journal:/run/log/journal:ro)
     [ -d /run/media ] && extra_args+=(-v /run/media:/run/media:rslave)
     [ -d /run/libvirt ] && extra_args+=(-v /run/libvirt:/run/libvirt:rw)
 
@@ -290,7 +292,6 @@ deploy_shared_container() {
         -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
         -v /run/udev:/run/udev:rw \
         -v /run/systemd:/run/systemd:rw \
-        -v /etc/systemd/system:/etc/systemd/system:rw \
         -v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:rw \
         -v "/run/user/$HOST_UID:/run/user/$HOST_UID:rw,rslave" \
         "${extra_args[@]}" \

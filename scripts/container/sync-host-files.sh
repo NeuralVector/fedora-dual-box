@@ -130,6 +130,13 @@ fi
 
 if [ "$MODE" = "shared" ]; then
     bind_host_file /etc/machine-id
+    for jdir in /var/log/journal /run/log/journal; do
+        if [ -d "/mnt/host${jdir}" ] && ! mountpoint -q "$jdir" 2>/dev/null; then
+            mkdir -p "$jdir" 2>/dev/null || true
+            mount --bind "/mnt/host${jdir}" "$jdir" 2>/dev/null && \
+                mount -o remount,ro,bind "$jdir" 2>/dev/null || true
+        fi
+    done
     if [ -x /usr/local/bin/systemctl-wrapper.sh ]; then
         ln -sf /usr/local/bin/systemctl-wrapper.sh /usr/local/bin/systemctl 2>/dev/null || true
         if [ -f /usr/bin/systemctl ] && [ ! -L /usr/bin/systemctl ] && \
