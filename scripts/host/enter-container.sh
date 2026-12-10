@@ -153,8 +153,14 @@ resolve_requested_identity() {
     local spec="${CONTAINER_USER:-}"
     if [ -z "$spec" ]; then
         REQ_UID=$(id -u)
-        REQ_GID=$(id -g)
-        REQ_NAME=$(id -un 2>/dev/null || printf 'host-%s' "$REQ_UID")
+        local host_pw
+        host_pw=$(getent passwd "$REQ_UID" 2>/dev/null || true)
+        if [ -n "$host_pw" ]; then
+            IFS=: read -r REQ_NAME _ _ REQ_GID _ _ _ <<< "$host_pw"
+        else
+            REQ_GID=$(id -g)
+            REQ_NAME=$(id -un 2>/dev/null || printf 'host-%s' "$REQ_UID")
+        fi
         return 0
     fi
 

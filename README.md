@@ -25,7 +25,8 @@ Reproducible, 100% revertable rootful Podman deployment on **Fedora CoreOS** (or
 
 ## CoreOS Notes & Design Details
 
-- **No `snapd` or `LD_PRELOAD` shim:** Neither container preinstalls `snapd` or `snap-container-shim.so`. Installing `snapd` inside `fedora-systemd-box` (`sudo dnf install snapd`) runs against the container's own PID 1 `systemd` and private cgroup tree.
+- **No `snapd` or `LD_PRELOAD` shim:** Neither container preinstalls `snapd` or `snap-container-shim.so`. Installing `snapd` inside `fedora-systemd-box` (`sudo dnf install snapd`) runs against the container's own PID 1 `systemd`, private cgroup tree, and `squashfuse` (host `selinuxfs` is masked container-locally so `snapd` never passes host-unknown `snappy_snap_t` mount contexts).
+- **Systemd 262+ directory quotas on OverlayFS:** On Fedora 45, `systemd` units using `StateDirectory=`, `CacheDirectory=`, or `LogsDirectory=` fail with `238/STATE_DIRECTORY` (`ENODEV`) on `overlayfs`. `fedora-systemd-box` backs `/var/lib`, `/var/cache`, and `/var/log` with Podman named volumes on host storage (populated from the image and cleaned up by `revert.sh`).
 - **`firewalld` & `--net=host`:** Because both containers share the host network namespace, host `firewalld` rules govern open ports. Do **not** start a second `firewalld` daemon inside `fedora-systemd-box`.
 - **DNS (`systemd-resolved`):** Both containers use `--dns=none --no-hosts` and sync `/etc/resolv.conf`, `/etc/hosts`, `/etc/host.conf`, and `/etc/localtime` from `/mnt/host/etc/` at startup.
 - **SELinux (`--security-opt label=disable`):** Both containers disable SELinux label separation (matching Toolbox) and keep lightweight RPM SELinux stubs (`load_policy`, `fixfiles`, `semodule`, `%__transaction_selinux %{nil}`) so container `dnf` transactions never alter host kernel SELinux policy or relabel `/mnt/host`.

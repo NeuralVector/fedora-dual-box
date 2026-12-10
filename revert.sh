@@ -73,6 +73,9 @@ cleanup_containers_and_images() {
         echo "[*] Removing container '$cname'..."
         podman rm -f -t 5 "$cname" 2>/dev/null || true
     done
+    for suffix in var-lib var-cache var-log; do
+        podman volume rm -f "${SYSTEMD_CONTAINER}-${suffix}" 2>/dev/null || true
+    done
 
     echo "[*] Removing host wrappers & config..."
     rm -f /usr/local/bin/enter-dual-box \

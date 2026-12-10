@@ -53,6 +53,8 @@ fi
 
 assert_cmd "No snapd preinstalled in systemd container" \
     bash -c "! pod_cmd exec '$SYSTEMD_CONTAINER' rpm -q snapd >/dev/null 2>&1"
+assert_cmd "Container mount namespace masks selinuxfs cleanly" \
+    bash -c "! pod_cmd exec '$SYSTEMD_CONTAINER' grep -q ' selinuxfs ' /proc/self/mounts"
 
 assert_cmd "/mnt/host/etc/os-release readable in systemd container" \
     in_container_root "$SYSTEMD_CONTAINER" "test -r /mnt/host/etc/os-release"
@@ -84,12 +86,12 @@ in_container_user "enter-systemd" "rm -f ~/$marker"
 if [ -d "/run/user/$HOST_UID" ]; then
     assert_cmd "/run/host-user/$HOST_UID mounted in systemd container" \
         in_container_root "$SYSTEMD_CONTAINER" "test -d /run/host-user/$HOST_UID"
-    host_bus_inode=$(stat -Lc '%i' "/run/user/$HOST_UID/bus" 2>/dev/null || echo "none")
-    ctr_bus_inode=$(in_container_root "$SYSTEMD_CONTAINER" "stat -Lc '%i' /run/user/$HOST_UID/bus 2>/dev/null || echo ctr_none")
-    if [ "$host_bus_inode" = "none" ] || [ "$host_bus_inode" != "$ctr_bus_inode" ]; then
+    host_bus_id=$(stat -Lc '%d:%i' "/run/user/$HOST_UID/bus" 2>/dev/null || echo "none")
+    ctr_bus_id=$(in_container_root "$SYSTEMD_CONTAINER" "stat -Lc '%d:%i' /run/user/$HOST_UID/bus 2>/dev/null || echo ctr_none")
+    if [ "$host_bus_id" = "none" ] || [ "$host_bus_id" != "$ctr_bus_id" ]; then
         pass_test "Container /run/user/$HOST_UID/bus is isolated from host session bus"
     else
-        fail_test "Container /run/user/$HOST_UID/bus collided with host bus"
+        fail_test "Container /run/user/$HOST_UID/bus collided with host bus ($host_bus_id)"
     fi
 fi
 

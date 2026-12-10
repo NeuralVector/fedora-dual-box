@@ -8,16 +8,25 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/assert.sh"
 
 suite_header "04: Host Integration & On-Demand Lifecycle"
 
-# Relative host path translation check
-tmp_host_file="/tmp/dualbox-path-test-$$"
-touch "$tmp_host_file"
-trap 'rm -f "$tmp_host_file"' EXIT
+# Host executable path translation check (absolute & relative ./script)
+tmp_host_cmd="/tmp/dualbox-path-test-$$.sh"
+cat << 'EOF' > "$tmp_host_cmd"
+#!/bin/bash
+printf "OK|%s|%s\n" "$0" "$(pwd)"
+EOF
+chmod 0755 "$tmp_host_cmd"
+trap 'rm -f "$tmp_host_cmd"' EXIT
 
-out_shared=$(as_host_user "cd /tmp && enter-shared ls -d $(basename "$tmp_host_file")" 2>/dev/null || true)
-assert_contains "$out_shared" "$(basename "$tmp_host_file")" "enter-shared translates host CWD into /mnt/host"
+out_shared=$(as_host_user "cd /tmp && enter-shared ./$(basename "$tmp_host_cmd")" 2>/dev/null || true)
+assert_contains "$out_shared" "|/mnt/host/tmp" "enter-shared translates relative host script CWD into /mnt/host/tmp"
+assert_contains "$out_shared" "$(basename "$tmp_host_cmd")" "enter-shared executes relative host script"
 
-out_systemd=$(as_host_user "cd /tmp && enter-systemd ls -d $(basename "$tmp_host_file")" 2>/dev/null || true)
-assert_contains "$out_systemd" "$(basename "$tmp_host_file")" "enter-systemd translates host CWD into /mnt/host"
+out_systemd=$(as_host_user "cd /tmp && enter-systemd ./$(basename "$tmp_host_cmd")" 2>/dev/null || true)
+assert_contains "$out_systemd" "|/mnt/host/tmp" "enter-systemd translates relative host script CWD into /mnt/host/tmp"
+assert_contains "$out_systemd" "$(basename "$tmp_host_cmd")" "enter-systemd executes relative host script"
+
+out_abs=$(as_host_user "enter-systemd '$tmp_host_cmd'" 2>/dev/null || true)
+assert_contains "$out_abs" "OK|/mnt/host$tmp_host_cmd|" "enter-systemd translates absolute host path into /mnt/host"
 
 # SELinux stub wrappers present in both containers
 for cname in "$SHARED_CONTAINER" "$SYSTEMD_CONTAINER"; do

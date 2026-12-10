@@ -12,6 +12,13 @@ elif [ -d "/mnt/host/run/user/$(id -u)" ]; then
     fi
 fi
 
+if [ -d /var/lib/snapd/snap/bin ]; then
+    case ":$PATH:" in
+        *:/var/lib/snapd/snap/bin:*) ;;
+        *) export PATH="$PATH:/var/lib/snapd/snap/bin" ;;
+    esac
+fi
+
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "/run/user/$(id -u)/bus" ]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 fi

@@ -142,6 +142,16 @@ fi
 
 ensure_selinux_stubs
 
+if [ "$MODE" = "systemd" ]; then
+    # Mask selinuxfs inside container's private mount namespace (--security-opt label=disable)
+    # so tools scanning /proc/self/mountinfo (e.g. snapd) don't pass unknown host SELinux contexts.
+    for se_mnt in /sys/fs/selinux /mnt/host/sys/fs/selinux; do
+        if mount | grep -q " on $se_mnt type selinuxfs "; then
+            mount -t tmpfs -o ro,size=64k tmpfs "$se_mnt" 2>/dev/null || true
+        fi
+    done
+fi
+
 for home_dir in /home/*; do
     [ -d "$home_dir" ] || continue
     uid=$(stat -c '%u' "$home_dir" 2>/dev/null || true)

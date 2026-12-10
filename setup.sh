@@ -263,10 +263,11 @@ deploy_shared_container() {
         podman rm -f "$SHARED_CONTAINER" >/dev/null
     fi
 
-    local extra_mounts=()
-    [ -d /lib/modules ] && extra_mounts+=(-v /lib/modules:/lib/modules:ro)
-    [ -d /run/media ] && extra_mounts+=(-v /run/media:/run/media:rslave)
-    [ -d /run/libvirt ] && extra_mounts+=(-v /run/libvirt:/run/libvirt:rw)
+    local extra_args=()
+    [ -e /etc/localtime ] && extra_args+=(--tz=local)
+    [ -d /lib/modules ] && extra_args+=(-v /lib/modules:/lib/modules:ro)
+    [ -d /run/media ] && extra_args+=(-v /run/media:/run/media:rslave)
+    [ -d /run/libvirt ] && extra_args+=(-v /run/libvirt:/run/libvirt:rw)
 
     echo "[*] Starting shared-PID container '$SHARED_CONTAINER' (Toolbox-style, /mnt/host)..."
     podman run -d --name "$SHARED_CONTAINER" \
@@ -281,7 +282,6 @@ deploy_shared_container() {
         --ulimit host \
         --dns=none \
         --no-hosts \
-        --tz=local \
         --restart=no \
         --label com.github.containers.toolbox=true \
         --mount type=devpts,destination=/dev/pts \
@@ -293,7 +293,7 @@ deploy_shared_container() {
         -v /etc/systemd/system:/etc/systemd/system:rw \
         -v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:rw \
         -v "/run/user/$HOST_UID:/run/user/$HOST_UID:rw,rslave" \
-        "${extra_mounts[@]}" \
+        "${extra_args[@]}" \
         "$SHARED_IMAGE"
 
     wait_for_ready "$SHARED_CONTAINER" "shared"
@@ -305,9 +305,13 @@ deploy_systemd_container() {
         echo "[*] Replacing existing private-PID systemd container '$SYSTEMD_CONTAINER'..."
         podman rm -f "$SYSTEMD_CONTAINER" >/dev/null
     fi
+    for suffix in var-lib var-cache var-log; do
+        podman volume rm -f "${SYSTEMD_CONTAINER}-${suffix}" >/dev/null 2>&1 || true
+    done
 
-    local extra_mounts=()
-    [ -d /lib/modules ] && extra_mounts+=(-v /lib/modules:/lib/modules:ro)
+    local extra_args=()
+    [ -e /etc/localtime ] && extra_args+=(--tz=local)
+    [ -d /lib/modules ] && extra_args+=(-v /lib/modules:/lib/modules:ro)
 
     echo "[*] Starting private-PID systemd container '$SYSTEMD_CONTAINER' (--systemd=always, --net=host, --ipc=host)..."
     podman run -d --name "$SYSTEMD_CONTAINER" \
@@ -323,11 +327,13 @@ deploy_systemd_container() {
         --ulimit host \
         --dns=none \
         --no-hosts \
-        --tz=local \
         --restart=no \
+        -v "${SYSTEMD_CONTAINER}-var-lib:/var/lib" \
+        -v "${SYSTEMD_CONTAINER}-var-cache:/var/cache" \
+        -v "${SYSTEMD_CONTAINER}-var-log:/var/log" \
         -v /:/mnt/host:rslave \
         -v "/run/user/$HOST_UID:/run/host-user/$HOST_UID:rw,rslave" \
-        "${extra_mounts[@]}" \
+        "${extra_args[@]}" \
         "$SYSTEMD_IMAGE"
 
     wait_for_ready "$SYSTEMD_CONTAINER" "systemd"
