@@ -1,0 +1,3 @@
+#!/bin/sh
+# No-op in container: prevents container RPM scriptlets from relabeling /mnt/host.
+exit 0

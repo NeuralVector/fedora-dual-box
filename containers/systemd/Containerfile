@@ -1,0 +1,46 @@
+# ==============================================================================
+# Fedora 45 Private-PID Systemd Container Image (Full PID 1 systemd, /mnt/host)
+# ==============================================================================
+FROM registry.fedoraproject.org/fedora:45
+
+ARG PREINSTALLED_PACKAGES="systemd dbus-broker sudo procps-ng which coreutils-full glibc-all-langpacks bash-completion findutils iproute iputils openssh-clients flatpak-xdg-utils wl-clipboard ncurses less fuse3"
+
+ENV container=podman \
+    PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+RUN dnf install -y --setopt=zchunk=False $PREINSTALLED_PACKAGES && \
+    dnf clean all && \
+    printf 'systemd\n' > /etc/dual-box-role && \
+    : > /etc/machine-id
+
+# Common static container files & systemd-container boot sync unit
+COPY --chown=root:root files/common/ /
+COPY --chown=root:root files/systemd/ /
+RUN chmod 0644 /etc/rpm/macros.dual-box \
+               /etc/profile.d/dual-box-runtime.sh \
+               /etc/systemd/system/container-host-sync.service && \
+    chmod 0755 /usr/local/bin/xdg-open \
+               /usr/local/bin/flatpak-spawn \
+               /usr/local/bin/load_policy \
+               /usr/local/bin/fixfiles \
+               /usr/local/bin/semodule && \
+    ln -sf /usr/local/bin/xdg-open /usr/bin/xdg-open && \
+    for cmd in load_policy fixfiles semodule; do \
+        if [ -f "/usr/bin/$cmd" ]; then mv "/usr/bin/$cmd" "/usr/bin/$cmd.orig"; fi && \
+        ln -sf "/usr/local/bin/$cmd" "/usr/bin/$cmd"; \
+    done
+
+COPY scripts/container/sync-host-files.sh /usr/local/bin/sync-host-files.sh
+COPY scripts/container/setup-user.sh /usr/local/bin/setup-user.sh
+COPY containers/systemd/container-host-sync.sh /usr/local/bin/container-host-sync
+RUN chmod 0755 /usr/local/bin/sync-host-files.sh \
+               /usr/local/bin/setup-user.sh \
+               /usr/local/bin/container-host-sync && \
+    systemctl enable container-host-sync.service && \
+    systemctl mask systemd-remount-fs.service \
+                   console-getty.service \
+                   getty@tty1.service \
+                   systemd-resolved.service
+
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

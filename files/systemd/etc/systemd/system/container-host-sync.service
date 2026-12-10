@@ -1,0 +1,13 @@
+[Unit]
+Description=Synchronize host DNS, hosts, timezone, and runtime sockets into systemd container
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target network-pre.target multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/container-host-sync
+
+[Install]
+WantedBy=sysinit.target

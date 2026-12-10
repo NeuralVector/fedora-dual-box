@@ -1,0 +1,36 @@
+#!/bin/bash
+# ==============================================================================
+# Container xdg-open wrapper
+#
+# 1. Escapes /snap.* cgroup scopes (if snapd is installed in the systemd
+#    container) so host xdg-desktop-portal treats calls as unconfined.
+# 2. Targets the host user session bus (/run/host-user/<uid>/bus when present
+#    in the private-PID systemd container) before invoking flatpak-xdg-open.
+# ==============================================================================
+
+cg=$(cut -d: -f3 /proc/self/cgroup 2>/dev/null || true)
+if [[ "$cg" == */snap.* ]]; then
+    for candidate in \
+        "/sys/fs/cgroup$(dirname "$cg")/portal-client" \
+        "/sys/fs/cgroup/user.slice/user-${EUID}.slice/user@${EUID}.service/app.slice/portal-client" \
+        "/sys/fs/cgroup/user.slice/user-${EUID}.slice/user@${EUID}.service/portal-client"; do
+        if mkdir -p "$candidate" 2>/dev/null && echo $$ > "$candidate/cgroup.procs" 2>/dev/null; then
+            break
+        fi
+    done
+fi
+
+uid="$(id -u)"
+if [ -S "/run/host-user/$uid/bus" ]; then
+    export XDG_RUNTIME_DIR="/run/host-user/$uid"
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/host-user/$uid/bus"
+elif [ -n "${HOST_DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="$HOST_DBUS_SESSION_BUS_ADDRESS"
+    [ -n "${HOST_XDG_RUNTIME_DIR:-}" ] && export XDG_RUNTIME_DIR="$HOST_XDG_RUNTIME_DIR"
+fi
+
+if [ -x /usr/bin/flatpak-xdg-open ]; then
+    exec /usr/bin/flatpak-xdg-open "$@"
+fi
+
+exec /usr/libexec/flatpak-xdg-utils/flatpak-xdg-open "$@"

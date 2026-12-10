@@ -1,0 +1,3 @@
+#!/bin/sh
+# No-op in container: the host manages kernel SELinux policy.
+exit 0

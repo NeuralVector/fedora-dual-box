@@ -1,0 +1,3 @@
+#!/bin/sh
+# No-op in container: prevents container packages from mutating host SELinux policy.
+exit 0

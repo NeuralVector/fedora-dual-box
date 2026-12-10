@@ -1,0 +1,15 @@
+[Unit]
+Description=Stop Fedora Dual Box containers cleanly before libpod-conmon scope shutdown
+DefaultDependencies=yes
+After=local-fs.target systemd-journald.service dbus.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=-/etc/fedora-dual-box.conf
+ExecStart=/bin/true
+ExecStop=-/usr/bin/podman stop --ignore -t 5 ${SHARED_CONTAINER} ${SYSTEMD_CONTAINER}
+ExecStop=-/bin/bash -c 'for cname in "${SHARED_CONTAINER}" "${SYSTEMD_CONTAINER}"; do [ -n "$cname" ] || continue; cid=$(/usr/bin/podman inspect -f "{{.Id}}" "$cname" 2>/dev/null || true); if [ -n "$cid" ] && [ -f "/sys/fs/cgroup/machine.slice/libpod-conmon-${cid}.scope/cgroup.procs" ]; then st=$(/usr/bin/podman inspect -f "{{.State.Status}}" "$cname" 2>/dev/null || true); [ "$st" != "running" ] && xargs -r kill -KILL < "/sys/fs/cgroup/machine.slice/libpod-conmon-${cid}.scope/cgroup.procs" 2>/dev/null || true; fi; done'
+
+[Install]
+WantedBy=multi-user.target
