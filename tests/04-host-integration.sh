@@ -40,6 +40,17 @@ done
 home_env=$(in_container_user "enter-systemd" "host-env --home printenv HOME" 2>/dev/null || true)
 assert_contains "$home_env" "/mnt/host/" "host-env --home resolves host HOME path"
 
+# flatpak-spawn --host check (when host user D-Bus session bus is active)
+if [ -S "/run/user/$HOST_UID/bus" ]; then
+    fs_shared=$(in_container_user "enter-shared" "cd /mnt/host/tmp && flatpak-spawn --host pwd" 2>/dev/null || true)
+    assert_eq "$fs_shared" "/tmp" "flatpak-spawn --host runs on host from shared container with translated CWD"
+
+    fs_systemd=$(in_container_user "enter-systemd" "cd /mnt/host/tmp && flatpak-spawn --host pwd" 2>/dev/null || true)
+    assert_eq "$fs_systemd" "/tmp" "flatpak-spawn --host runs on host from systemd container with translated CWD"
+else
+    skip_test "flatpak-spawn --host test skipped (no active /run/user/$HOST_UID/bus on host)"
+fi
+
 if [ "${TEST_ON_DEMAND:-false}" = "true" ]; then
     as_host_user "enter-dual-box --stop >/dev/null"
     st_s=$(pod_cmd inspect "$SHARED_CONTAINER" --format '{{.State.Status}}')

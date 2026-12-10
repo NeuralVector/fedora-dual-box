@@ -3,27 +3,17 @@
 # ==============================================================================
 FROM registry.fedoraproject.org/fedora:45
 
-ARG PREINSTALLED_PACKAGES="systemd sudo procps-ng which coreutils-full glibc-all-langpacks bash-completion findutils iproute iputils openssh-clients flatpak-xdg-utils wl-clipboard ncurses less"
+ARG PREINSTALLED_PACKAGES="sudo procps-ng which coreutils-full glibc-all-langpacks bash-completion findutils iproute iputils openssh-clients flatpak-xdg-utils wl-clipboard ncurses less"
 
-ENV SYSTEMD_IGNORE_CHROOT=1 \
-    PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 RUN dnf install -y --setopt=zchunk=False $PREINSTALLED_PACKAGES && \
     dnf clean all && \
     printf 'shared\n' > /etc/dual-box-role
 
-# Wrap systemctl with SYSTEMD_IGNORE_CHROOT=1 so it targets host PID 1 systemd
-COPY files/shared/usr/local/bin/systemctl-wrapper.sh /usr/local/bin/systemctl-wrapper.sh
-RUN chmod 0755 /usr/local/bin/systemctl-wrapper.sh && \
-    if [ -f /usr/bin/systemctl ]; then mv /usr/bin/systemctl /usr/bin/systemctl.orig; fi && \
-    ln -sf /usr/local/bin/systemctl-wrapper.sh /usr/local/bin/systemctl && \
-    ln -sf /usr/local/bin/systemctl-wrapper.sh /usr/bin/systemctl
-
-# Common static container files & shared-only overrides
+# Common static container files
 COPY --chown=root:root files/common/ /
-COPY --chown=root:root files/shared/ /
 RUN chmod 0644 /etc/rpm/macros.dual-box /etc/profile.d/dual-box-runtime.sh && \
-    chmod 0440 /etc/sudoers.d/99-dual-box-sudo && \
     chmod 0755 /usr/local/bin/xdg-open \
                /usr/local/bin/flatpak-spawn \
                /usr/local/bin/load_policy \

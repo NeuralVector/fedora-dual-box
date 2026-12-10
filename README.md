@@ -15,7 +15,7 @@ Reproducible, 100% revertable rootful Podman deployment on **Fedora CoreOS** (or
 | **PID / Cgroup NS** | `--pid=host`, `--cgroupns=host` | `--pid=private`, `--cgroupns=private` |
 | **Network / IPC NS** | `--net=host`, `--ipc=host` | `--net=host`, `--ipc=host` |
 | **Init / PID 1** | Host `systemd` (via `container-init`) | Container `/sbin/init` (`systemd`) |
-| **`systemctl` / `journalctl`** | Wrapped (`SYSTEMD_IGNORE_CHROOT=1`) -> targets **host** `systemd`; host journal mounted `:ro` | Stock `/usr/bin/systemctl` -> targets **container** `systemd` |
+| **`systemd` / `systemctl`** | Not installed (Toolbox-style; use host or `flatpak-spawn --host` for host units) | Stock `/usr/bin/systemctl` -> targets **container** `systemd` |
 | **Host Root Mount** | `/:/mnt/host:rslave` | `/:/mnt/host:rslave` |
 | **`$HOME`** | Isolated in container overlay (UID/GID match host) | Isolated in container overlay (UID/GID match host) |
 | **Host Runtime Dir** | `/run/user/<uid>` (`rw,rslave`) | `/run/host-user/<uid>` (`rw,rslave`); `/run/user/<uid>` owned by container `systemd-logind` |

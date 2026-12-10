@@ -50,7 +50,4 @@ else
     if [ ! -d "/run/user/$target_uid" ]; then
         install -d -m 0700 -o "$target_uid" -g "$target_gid" "/run/user/$target_uid"
     fi
-    if getent group systemd-journal >/dev/null 2>&1; then
-        usermod -aG systemd-journal "$actual_user" 2>/dev/null || true
-    fi
 fi

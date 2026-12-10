@@ -25,7 +25,7 @@ INSTALL_HOST_WRAPPERS=true
 START_ON_SETUP=false
 
 SHARED_PACKAGES=(
-    systemd sudo procps-ng which coreutils-full glibc-all-langpacks
+    sudo procps-ng which coreutils-full glibc-all-langpacks
     bash-completion findutils iproute iputils openssh-clients
     flatpak-xdg-utils wl-clipboard ncurses less
 )
@@ -266,8 +266,6 @@ deploy_shared_container() {
     local extra_args=()
     [ -e /etc/localtime ] && extra_args+=(--tz=local)
     [ -d /lib/modules ] && extra_args+=(-v /lib/modules:/lib/modules:ro)
-    [ -d /var/log/journal ] && extra_args+=(-v /var/log/journal:/var/log/journal:ro)
-    [ -d /run/log/journal ] && extra_args+=(-v /run/log/journal:/run/log/journal:ro)
     [ -d /run/media ] && extra_args+=(-v /run/media:/run/media:rslave)
     [ -d /run/libvirt ] && extra_args+=(-v /run/libvirt:/run/libvirt:rw)
 
