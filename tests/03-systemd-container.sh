@@ -55,6 +55,13 @@ assert_cmd "No snapd preinstalled in systemd container" \
     bash -c "! pod_cmd exec '$SYSTEMD_CONTAINER' rpm -q snapd >/dev/null 2>&1"
 assert_cmd "Container mount namespace masks selinuxfs cleanly" \
     bash -c "! pod_cmd exec '$SYSTEMD_CONTAINER' grep -q ' selinuxfs ' /proc/self/mounts"
+root_ctx=$(in_container_root "$SYSTEMD_CONTAINER" "ls -Zd /root 2>/dev/null | awk '{print \$1}'" || true)
+if [ -n "$root_ctx" ] && [ "$root_ctx" != "?" ]; then
+    fc_ctx=$(in_container_root "$SYSTEMD_CONTAINER" "awk '\$1 == \"/home/[^/]+/snap(/.*)?\" {print \$2}' /etc/selinux/targeted/contexts/files/file_contexts.local 2>/dev/null" || true)
+    assert_eq "$fc_ctx" "$root_ctx" "file_contexts.local aligns snap dir context with container root ($root_ctx)"
+else
+    skip_test "file_contexts.local MCS alignment skipped (no SELinux xattr on container root)"
+fi
 
 assert_cmd "/mnt/host/etc/os-release readable in systemd container" \
     in_container_root "$SYSTEMD_CONTAINER" "test -r /mnt/host/etc/os-release"

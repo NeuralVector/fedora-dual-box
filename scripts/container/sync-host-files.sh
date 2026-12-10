@@ -142,6 +142,17 @@ if [ "$MODE" = "systemd" ]; then
             mount -t tmpfs -o ro,size=64k tmpfs "$se_mnt" 2>/dev/null || true
         fi
     done
+
+    # Align snap file_contexts.local with container's SELinux context so snap run
+    # does not repeatedly log "restoring default SELinux context of /home/<user>/snap".
+    ctx=$(ls -Zd /root 2>/dev/null | awk '{print $1}')
+    if [ -n "$ctx" ] && [ "$ctx" != "?" ]; then
+        mkdir -p /etc/selinux/targeted/contexts/files
+        cat << EOF > /etc/selinux/targeted/contexts/files/file_contexts.local
+/root/snap(/.*)?       $ctx
+/home/[^/]+/snap(/.*)? $ctx
+EOF
+    fi
 fi
 
 for home_dir in /home/*; do

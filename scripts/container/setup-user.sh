@@ -46,6 +46,18 @@ if [ "$role" = "systemd" ]; then
         mount --rbind "/mnt/host/run/user/$target_uid" "/run/host-user/$target_uid" 2>/dev/null && \
             mount --make-rslave "/run/host-user/$target_uid" 2>/dev/null || true
     fi
+    ctx=$(ls -Zd /root 2>/dev/null | awk '{print $1}')
+    if [ -n "$ctx" ] && [ "$ctx" != "?" ]; then
+        mkdir -p /etc/selinux/targeted/contexts/files
+        cat << EOF > /etc/selinux/targeted/contexts/files/file_contexts.local
+/root/snap(/.*)?       $ctx
+/home/[^/]+/snap(/.*)? $ctx
+EOF
+        actual_home=$(printf '%s' "$passwd_entry" | cut -d: -f6)
+        if [ -n "$actual_home" ] && [ -d "$actual_home/snap" ]; then
+            chcon -R "$ctx" "$actual_home/snap" 2>/dev/null || true
+        fi
+    fi
 else
     if [ ! -d "/run/user/$target_uid" ]; then
         install -d -m 0700 -o "$target_uid" -g "$target_gid" "/run/user/$target_uid"
