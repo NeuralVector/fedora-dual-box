@@ -126,7 +126,7 @@ record_host_state() {
     local had_socket_enabled=0 had_socket_active=0 had_socket_dropin=0
     local had_root_socket_conn=0 had_shutdown_unit=0
     local had_conmon_dropin=0 had_libpod_dropin=0
-    local had_enter_container=0 had_host_env=0
+    local had_host_env=0
 
     grep -q "^podman:" /etc/group && had_podman_group=1 || true
     id -nG "$HOST_USER" 2>/dev/null | grep -qw "podman" && had_user_in_podman=1 || true
@@ -140,7 +140,6 @@ record_host_state() {
     [ -f /etc/systemd/system/fedora-dual-box-shutdown.service ] && had_shutdown_unit=1 || true
     [ -f /etc/systemd/system/libpod-conmon-.scope.d/20-dual-box-stop-order.conf ] && had_conmon_dropin=1 || true
     [ -f /etc/systemd/system/libpod-.scope.d/20-dual-box-stop-order.conf ] && had_libpod_dropin=1 || true
-    [ -e /usr/local/bin/enter-container ] && had_enter_container=1 || true
     [ -e /usr/local/bin/host-env ] && had_host_env=1 || true
 
     cat << EOF > "$STATE_FILE"
@@ -153,7 +152,6 @@ HAD_ROOT_SOCKET_CONN=$had_root_socket_conn
 HAD_SHUTDOWN_UNIT=$had_shutdown_unit
 HAD_LIBPOD_CONMON_DROPIN=$had_conmon_dropin
 HAD_LIBPOD_DROPIN=$had_libpod_dropin
-HAD_ENTER_CONTAINER=$had_enter_container
 HAD_HOST_ENV=$had_host_env
 SHARED_CONTAINER="$SHARED_CONTAINER"
 SHARED_IMAGE="$SHARED_IMAGE"
@@ -358,8 +356,8 @@ install_wrappers() {
         ln -sf /usr/local/bin/enter-dual-box /usr/local/bin/enter-systemd
         install -m 0755 "$SCRIPT_DIR/scripts/host/host-env.sh" /usr/local/bin/dual-box-host-env
 
-        if [ ! -e /usr/local/bin/enter-container ] || grep -q "fedora-dual-box" /usr/local/bin/enter-container 2>/dev/null; then
-            ln -sf /usr/local/bin/enter-dual-box /usr/local/bin/enter-container
+        if [ -L /usr/local/bin/enter-container ] && [ "$(readlink /usr/local/bin/enter-container)" = "/usr/local/bin/enter-dual-box" ]; then
+            rm -f /usr/local/bin/enter-container
         fi
         if [ ! -e /usr/local/bin/host-env ] || grep -q "fedora-dual-box" /usr/local/bin/host-env 2>/dev/null; then
             ln -sf /usr/local/bin/dual-box-host-env /usr/local/bin/host-env

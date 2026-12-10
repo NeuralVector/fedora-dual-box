@@ -22,8 +22,10 @@ assert_cmd "Shared container exists ($SHARED_CONTAINER)" pod_cmd container exist
 assert_cmd "Systemd container exists ($SYSTEMD_CONTAINER)" pod_cmd container exists "$SYSTEMD_CONTAINER"
 
 assert_cmd "enter-dual-box installed" test -x /usr/local/bin/enter-dual-box
-assert_cmd "enter-shared symlink installed" test -x /usr/local/bin/enter-shared
-assert_cmd "enter-systemd symlink installed" test -x /usr/local/bin/enter-systemd
+assert_cmd "enter-shared symlink installed" test -L /usr/local/bin/enter-shared
+assert_cmd "enter-systemd symlink installed" test -L /usr/local/bin/enter-systemd
+assert_cmd "No redundant enter-container symlink created" \
+    bash -c '[ "$(readlink /usr/local/bin/enter-container 2>/dev/null || true)" != "/usr/local/bin/enter-dual-box" ]'
 assert_cmd "dual-box-host-env installed" test -x /usr/local/bin/dual-box-host-env
 
 if [ "$HOST_USER" != "root" ]; then

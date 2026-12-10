@@ -36,6 +36,17 @@ for cname in "$SHARED_CONTAINER" "$SYSTEMD_CONTAINER"; do
     done
 done
 
+# Locked invocation target check (enter-shared / enter-systemd do not switch targets)
+locked_shared_rc=0
+as_host_user "enter-shared systemd >/dev/null 2>&1" || locked_shared_rc=$?
+if [ "$locked_shared_rc" -ne 0 ]; then
+    pass_test "enter-shared systemd does not switch to fedora-systemd-box"
+else
+    fail_test "enter-shared systemd unexpectedly succeeded / switched targets"
+fi
+locked_help=$(as_host_user "enter-shared --help" 2>&1 || true)
+assert_not_contains "$locked_help" "Targets:" "enter-shared --help omits target-switching section"
+
 # host-env check
 home_env=$(in_container_user "enter-systemd" "host-env --home printenv HOME" 2>/dev/null || true)
 assert_contains "$home_env" "/mnt/host/" "host-env --home resolves host HOME path"

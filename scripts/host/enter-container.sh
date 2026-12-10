@@ -19,30 +19,44 @@ fi
 SOCKET="unix:///run/podman/podman.sock"
 INVOKED_AS="$(basename "$0")"
 TARGET_EXPLICIT=0
+LOCKED_BY_INVOCATION=0
 CONTAINER="${CONTAINER_NAME:-$DEFAULT_CONTAINER}"
 
 case "$INVOKED_AS" in
     enter-shared)
         CONTAINER="$SHARED_CONTAINER"
         TARGET_EXPLICIT=1
+        LOCKED_BY_INVOCATION=1
         ;;
     enter-systemd)
         CONTAINER="$SYSTEMD_CONTAINER"
         TARGET_EXPLICIT=1
+        LOCKED_BY_INVOCATION=1
         ;;
 esac
 
 usage() {
-    cat << EOF
+    if [ "$LOCKED_BY_INVOCATION" -eq 1 ]; then
+        cat << EOF
+Usage: $INVOKED_AS [OPTIONS] [COMMAND [ARGS...]]
+
+Enter or execute commands inside '$CONTAINER' as a user matching your host
+UID and GID via the Podman system socket (auto-starts on demand).
+EOF
+    else
+        cat << EOF
 Usage: $INVOKED_AS [TARGET] [OPTIONS] [COMMAND [ARGS...]]
 
 Enter or execute commands inside Fedora Dual Box containers as a user matching
 your host UID and GID via the Podman system socket (auto-starts on demand).
 
-Targets (when invoked as enter-dual-box / enter-container):
+Targets:
   shared | --shared            Target shared-PID container ($SHARED_CONTAINER)
   systemd | --systemd          Target private-PID systemd container ($SYSTEMD_CONTAINER)
   -c, --container <NAME>       Target an explicit container name
+EOF
+    fi
+    cat << EOF
 
 Options:
   --status                     Show container status (both if no target given)
@@ -60,16 +74,19 @@ ACTION=""
 while [ $# -gt 0 ]; do
     case "$1" in
         shared|--shared)
+            [ "$LOCKED_BY_INVOCATION" -eq 0 ] || break
             CONTAINER="$SHARED_CONTAINER"
             TARGET_EXPLICIT=1
             shift
             ;;
         systemd|--systemd)
+            [ "$LOCKED_BY_INVOCATION" -eq 0 ] || break
             CONTAINER="$SYSTEMD_CONTAINER"
             TARGET_EXPLICIT=1
             shift
             ;;
         -c|--container)
+            [ "$LOCKED_BY_INVOCATION" -eq 0 ] || break
             [ $# -ge 2 ] || { echo "Error: --container requires a name." >&2; exit 1; }
             CONTAINER="$2"
             TARGET_EXPLICIT=1

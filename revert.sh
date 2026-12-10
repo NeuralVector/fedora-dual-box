@@ -16,7 +16,6 @@ HAD_ROOT_SOCKET_CONN=0
 HAD_SHUTDOWN_UNIT=0
 HAD_LIBPOD_CONMON_DROPIN=0
 HAD_LIBPOD_DROPIN=0
-HAD_ENTER_CONTAINER=0
 HAD_HOST_ENV=0
 
 SHARED_CONTAINER="fedora-shared-box"
@@ -84,7 +83,7 @@ cleanup_containers_and_images() {
           /usr/local/bin/dual-box-host-env \
           "$CONF_FILE"
 
-    if [ "$HAD_ENTER_CONTAINER" -eq 0 ] && [ -L /usr/local/bin/enter-container ]; then
+    if [ -L /usr/local/bin/enter-container ] && [ "$(readlink /usr/local/bin/enter-container)" = "/usr/local/bin/enter-dual-box" ]; then
         rm -f /usr/local/bin/enter-container
     fi
     if [ "$HAD_HOST_ENV" -eq 0 ] && [ -L /usr/local/bin/host-env ]; then
