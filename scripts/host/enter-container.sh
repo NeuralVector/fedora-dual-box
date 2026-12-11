@@ -239,11 +239,15 @@ probe_user_in_container() {
         fi
         pw=$(getent passwd "$1" 2>/dev/null || true)
         gr=$(getent group "$2" 2>/dev/null || true)
+        epath=""
+        if [ -f /etc/dual-box-path ]; then
+            epath=$(grep -v "^[[:space:]]*#" /etc/dual-box-path | awk "NF" | paste -sd: - || true)
+        fi
         if [ -n "$pw" ]; then
             IFS=: read -r u _ uid gid _ home _ <<< "$pw"
-            printf "FOUND|%s|%s|%s|%s|%s|%s\n" "$u" "$uid" "$gid" "$home" "${gr:+1}" "$role"
+            printf "FOUND|%s|%s|%s|%s|%s|%s|%s\n" "$u" "$uid" "$gid" "$home" "${gr:+1}" "$role" "$epath"
         else
-            printf "MISSING|||||%s|%s\n" "${gr:+1}" "$role"
+            printf "MISSING|||||%s|%s|%s\n" "${gr:+1}" "$role" "$epath"
         fi
     ' _ "$req_uid" "$req_gid"
 }
@@ -283,7 +287,7 @@ prompt_create_user() {
 
 resolve_requested_identity
 
-IFS='|' read -r ctr_state ctr_user _ ctr_gid ctr_home ctr_has_grp ctr_role <<< "$(probe_user_in_container "$REQ_UID" "$REQ_GID")"
+IFS='|' read -r ctr_state ctr_user _ ctr_gid ctr_home ctr_has_grp ctr_role ctr_extra_path <<< "$(probe_user_in_container "$REQ_UID" "$REQ_GID")"
 if [ "$ctr_state" != "FOUND" ] || [ -z "$ctr_has_grp" ]; then
     prompt_kind="user"
     [ "$ctr_state" = "FOUND" ] && prompt_kind="group"
@@ -293,7 +297,7 @@ if [ "$ctr_state" != "FOUND" ] || [ -z "$ctr_has_grp" ]; then
     fi
     printf '\n' | podman --remote --url "$SOCKET" exec -i "$CONTAINER" \
         /usr/local/bin/setup-user.sh "$REQ_NAME" "$REQ_UID" "$REQ_GID"
-    IFS='|' read -r ctr_state ctr_user _ ctr_gid ctr_home ctr_has_grp ctr_role <<< "$(probe_user_in_container "$REQ_UID" "$REQ_GID")"
+    IFS='|' read -r ctr_state ctr_user _ ctr_gid ctr_home ctr_has_grp ctr_role ctr_extra_path <<< "$(probe_user_in_container "$REQ_UID" "$REQ_GID")"
 fi
 
 EXEC_USER="$REQ_UID:$REQ_GID"
@@ -399,6 +403,9 @@ if [ $# -eq 0 ]; then
         "${ENV_ARGS[@]}" \
         "$CONTAINER" bash -l
 else
+    if [ -n "${ctr_extra_path:-}" ]; then
+        ENV_ARGS+=(-e "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$ctr_extra_path")
+    fi
     exec podman --remote --url "$SOCKET" exec -i $TTY_FLAG \
         --user "$EXEC_USER" \
         --workdir "$WORKDIR" \

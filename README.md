@@ -60,7 +60,15 @@ sudo ./tests/run-tests.sh --all            # Include stop/auto-start on-demand t
 sudo ./tests/run-tests.sh --with-revert    # Opt-in destructive revert -> setup roundtrip
 ```
 
-### 4. 100% Host Revert
+### 4. Optional Extras (`extra/`)
+- **Shared Homebrew (`extra/setup-homebrew.sh`):** Stores Homebrew in a Podman volume (`linuxbrew`, never installed on the host) and mounts it into both containers at `/home/linuxbrew/.linuxbrew` via `/etc/dual-box-mounts` and `/etc/dual-box-path`:
+  ```bash
+  sudo ./extra/setup-homebrew.sh --apply
+  sudo ./extra/setup-homebrew.sh --status
+  sudo ./extra/setup-homebrew.sh --revert   # pass --keep-volume to preserve brews
+  ```
+
+### 5. 100% Host Revert
 ```bash
 sudo ./revert.sh
 ```

@@ -134,6 +134,18 @@ fi
 
 ensure_selinux_stubs
 
+# Apply optional user-defined container bind mounts (/etc/dual-box-mounts: src:dst per line)
+if [ -f /etc/dual-box-mounts ]; then
+    while IFS=: read -r m_src m_dst || [ -n "${m_src:-}" ]; do
+        [ -n "${m_src:-}" ] && [ -n "${m_dst:-}" ] || continue
+        case "$m_src" in \#*) continue ;; esac
+        if [ -d "$m_src" ] && ! mountpoint -q "$m_dst" 2>/dev/null; then
+            mkdir -p "$m_dst" 2>/dev/null || true
+            mount --bind "$m_src" "$m_dst" 2>/dev/null || true
+        fi
+    done < /etc/dual-box-mounts
+fi
+
 if [ "$MODE" = "systemd" ]; then
     # Mask selinuxfs inside container's private mount namespace (--security-opt label=disable)
     # so tools scanning /proc/self/mountinfo (e.g. snapd) don't pass unknown host SELinux contexts.
